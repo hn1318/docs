@@ -1,24 +1,79 @@
 ---
 title: HWeather
-description: Weather & disaster alert platform — quick start
+description: A self-hosted weather site with a public HTTP API you can call today
 ---
 
-Welcome to the HWeather documentation.
+HWeather is a self-hosted weather service with two faces: a **weather site** for people, and an **HTTP API** (`/api/v1`) for developers.
 
-HWeather is a modern weather & disaster alert platform. This page gets you started in minutes.
+They are not two systems. The site itself uses the same endpoints — one service layer, one Redis cache, one upstream data source. What you see in the browser and what the API returns is always the same data.
 
-## Quick Start
+<Callout type="info" title="Two reading paths">
+- **Just want the site**: read [Features](/docs/hweather/features/) — no API knowledge needed.
+- **Integrating**: start with [Basics](/docs/hweather/api/), then the [endpoints](/docs/hweather/weather/).
+</Callout>
 
-1. Open https://weather.hn3.top in any browser
-2. Allow location access to get local weather instantly
-3. Enable push alerts for earthquakes and extreme weather
+## Two entry points
 
-## Key Features
+| Entry | Path | Used by | Error convention |
+| --- | --- | --- | --- |
+| Site endpoints | `/wea/**`, `/user/**` | The web app | HTTP 200 + `code: 1` |
+| Public API | `/api/v1/**` | Third parties, scripts | Standard HTTP status codes |
 
-- **Real-time weather** — temperature, air quality and forecasts
-- **Disaster alerts** — earthquake & extreme weather push notifications
-- **PWA** — install it like a native app on any device
+Everything public lives under `/api/v1`. The legacy site routes are kept as-is for compatibility and receive no new features. Both paths end up in the same `WeatherService`.
+
+`/v1/**` is an alias of `/api/v1/**`, for deployments where a reverse proxy already rewrites the `/api` prefix.
+
+## Three-minute start
+
+```bash
+# 1. Find a city, get its id
+curl "https://weather.hn3.top/api/v1/weather/cities?keyword=hangzhou"
+
+# 2. Current weather (anonymous is fine)
+curl "https://weather.hn3.top/api/v1/weather/now?id=101210101"
+
+# 3. Use an API key in production — separate quota
+curl "https://weather.hn3.top/api/v1/weather/daily?id=101210101&days=7" \
+  -H "X-API-Key: hw_live_xxxxxxxx"
+```
+
+Weather endpoints allow anonymous calls (300 req/min per IP), so the first two commands work right now. That quota is shared, though — use your own key for anything real. See [Keys & account](/docs/hweather/account/).
+
+<ApiPlayground id="api-index" />
+
+## What you can query
+
+| Data | Endpoint | Freshness |
+| --- | --- | --- |
+| City search | `GET /weather/cities` | 24 h |
+| Current conditions | `GET /weather/now` | 5 min |
+| Minute precipitation | `GET /weather/minutely` | 2 min |
+| Severe warnings | `GET /weather/warnings` | 5 min |
+| Hourly forecast | `GET /weather/hourly` | 30 min |
+| Air quality | `GET /weather/air-quality` | 30 min |
+| Daily forecast | `GET /weather/daily` | 1 h |
+| Life indices | `GET /weather/life-indices` | 6 h |
+| Historical weather | `GET /weather/history` | archived forever |
+
+Freshness is the server-side cache TTL, not data resolution. Why it is tiered this way: [History](/docs/hweather/history/).
+
+## Documentation
 
 <Cards>
-  <Card title="View Live Site" href="https://weather.hn3.top" />
+  <Card title="Features" href="/docs/hweather/features/" description="What the site does: conditions, forecasts, alerts, life indices, saved places" />
+  <Card title="Basics" href="/docs/hweather/api/" description="Auth, response envelope, error codes, rate limits and bans" />
+  <Card title="Endpoints" href="/docs/hweather/weather/" description="Nine data endpoints, with a live console on each" />
+  <Card title="Keys & account" href="/docs/hweather/account/" description="API key lifecycle, avatar history, legacy endpoints" />
+  <Card title="History" href="/docs/hweather/history/" description="Reanalysis data, anonymous window, archiving and attribution" />
+  <Card title="Self-hosting" href="/docs/hweather/deploy/" description="Rate limit, cache and data source configuration" />
 </Cards>
+
+## Data sources and licensing
+
+- Current conditions, forecasts, air quality, warnings and life indices come from **QWeather** and are passed through as-is.
+- Historical data comes from **Open-Meteo (ERA5 reanalysis)**, licensed CC BY 4.0 — the `attribution` field must be displayed wherever the data is shown.
+- Severe weather warnings originate from China's National Early Warning Information Centre (12379).
+
+<Callout type="warn" title="Fields are upstream's">
+This service guarantees the outer envelope (`code` / `msg` / `data`), the paths and the auth behaviour. Business fields inside `data` follow the upstream provider; new fields appear without notice — ignore keys you don't recognise.
+</Callout>

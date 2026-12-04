@@ -1,0 +1,112 @@
+---
+title: Basics
+description: Base URL, auth, response envelope, error codes and rate limits
+---
+
+## Base URL and versioning
+
+```
+https://weather.hn3.top/api/v1
+```
+
+- The version only appears in the path (`/api/v1`). No header negotiation — that keeps caching and gateway config simple.
+- `/v1/**` behaves exactly like `/api/v1/**`, for proxies that rewrite the `/api` prefix.
+- `GET /api/v1` returns a **self-description**: version, auth modes, quotas, module list. Probe it instead of hard-coding capabilities.
+
+<ApiPlayground id="health" />
+
+`/api/v1/health` only proves the process is alive. It does not check the database or the upstream — do not use it to decide whether weather data is healthy.
+
+## Authentication
+
+All three identities can call weather endpoints; they differ in quota, access to history, and whether they can manage resources.
+
+| Identity | Credential | Quota (per minute) | Use for |
+| --- | --- | --- | --- |
+| API key | `X-API-Key: hw_live_…` | 120 per key | Services, scripts, plugins |
+| Signed-in user | `Authorization: <access_token>` | 300 per user | The site itself, history lookups |
+| Anonymous | none | 300 per IP | Trials, demos, public dashboards |
+
+Resolution order:
+
+1. `X-API-Key` (or a Bearer token with the `hw_live_` prefix) → API key identity, quota counted on that key;
+2. otherwise a valid JWT in `Authorization` → user identity;
+3. otherwise anonymous IP identity (or `401` if `api.public.anonymous-enabled=false`).
+
+<Callout type="warn" title="Invalid keys are never downgraded to anonymous">
+A wrong, revoked or expired key returns `401` immediately and counts as a violation for that IP. This is what stops people from brute-forcing random strings.
+</Callout>
+
+Creating, disabling and rotating keys: [Keys & account](/docs/hweather/account/).
+
+## Response envelope
+
+Success and failure share one envelope — but HTTP status codes are honest: `400` means 400, no body parsing required.
+
+```json
+{ "code": 200, "msg": "success", "data": { } }
+```
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `code` | number | Matches the HTTP status |
+| `msg` | string | Human-readable, safe to show directly |
+| `data` | any | Payload, `null` when empty |
+
+### Error codes
+
+| HTTP | When | What to do |
+| --- | --- | --- |
+| 400 | Missing or malformed parameter, e.g. `缺少必要参数：id` | Fix the call |
+| 401 | No credential / invalid, revoked or expired key / expired token / anonymous history outside the window | Refresh token or replace key |
+| 403 | IP temporarily banned | Stop, wait for `Retry-After` |
+| 404 | Resource not found (someone else's key, unknown avatar, wrong path) | Check path and ownership |
+| 409 | Conflict (key limit reached, rotating an expired key) | Do not retry as-is |
+| 413 | Upload too large | Compress first |
+| 429 | Rate limited, or concurrency gate | Back off using `Retry-After` |
+| 500 | Server error | Retry once |
+| 503 | Dependency unavailable (database / auth) | Retry later |
+
+### Response headers
+
+| Header | Meaning |
+| --- | --- |
+| `X-API-Version` | Contract version, currently `1` |
+| `X-RateLimit-Limit` / `-Remaining` | Window quota and remaining calls for this identity |
+| `X-RateLimit-Reset` | Seconds until the quota resets, when limited |
+| `Retry-After` | Suggested wait on 429 / 403 |
+| `WWW-Authenticate` | Advertises the auth scheme on 401 |
+
+## Rate limits and bans
+
+Counters live in Redis (atomic Lua scripts), shared across instances. If Redis is down, everything fails open — rate limiting is protection, not correctness.
+
+| Dimension | Default | Notes |
+| --- | --- | --- |
+| Anonymous IP | 300 / 60 s | Per egress IP |
+| Signed-in user | 300 / 60 s | Per user id |
+| API key | 120 / 60 s | Per key; extra keys do not pool |
+| IP ceiling | 600 / 60 s | Stops one IP from rotating keys to bypass the per-key quota |
+| Concurrency | 8 in flight | Only on upstream-facing paths; excess is rejected, not queued |
+
+<Callout type="info" title="Why concurrency is rejected, not queued">
+Queueing turns latency into a landslide: if upstream takes 8 seconds, the tenth request waits 80 seconds and everything times out. Rejecting early and letting clients back off is more stable overall.
+</Callout>
+
+Three behaviours count as violations and may get an IP banned: invalid keys, continuing to call after a 429, and hitting scanner-style paths (`/.env`, `/wp-login.php` — those are banned instantly). First ban is 10 minutes, doubling per repeat within 24 hours, capped at one day.
+
+```http
+HTTP/1.1 403 Forbidden
+Retry-After: 587
+
+{ "code": 403, "msg": "访问已被临时限制，请 9 分钟后再试" }
+```
+
+## Client checklist
+
+- **Numbers are strings.** Temperatures, humidity, pressure arrive as `"17"`. Convert before doing maths — `"9" + 1` gives `"91"`.
+- **Set a timeout** of 8–10 seconds. The server has a concurrency gate; clients without timeouts pile up.
+- **Refresh once on 401**, not in a loop. Repeated attempts against a dead refresh token only add violations.
+- **Honour `Retry-After`** on 429 / 403. Retrying immediately counts as a violation.
+- **An empty array is not an error.** `warning: []` means no active alerts.
+- **Always show `attribution`** for historical data — it is a CC BY 4.0 requirement.

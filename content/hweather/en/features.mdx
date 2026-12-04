@@ -1,0 +1,61 @@
+---
+title: Features
+description: What the site does — open a browser and it just works
+---
+
+Open [weather.hn3.top](https://weather.hn3.top). No account needed. Allow location access or search a city, and everything below is one scroll away.
+
+## Weather data
+
+| Section | What you get |
+| --- | --- |
+| Current conditions | Temperature, feels-like, conditions, wind, humidity, pressure, visibility — refreshed every 5 minutes |
+| Minute precipitation | Two hours ahead, one point every 5 minutes: when rain starts and stops |
+| Hourly forecast | 24 / 72 hours of temperature, conditions and precipitation probability |
+| Daily forecast | 3 / 7 / 10 / 15 days: high/low, day & night conditions, sunrise/sunset, UV index |
+| Air quality | AQI level, primary pollutant, six pollutants, health advice for general and sensitive groups |
+| Severe warnings | Active typhoon, rainstorm, heat, fog alerts with issuer and full text |
+| Life indices | Clothing, car wash, sport, fishing, UV, travel, allergy, comfort and more |
+
+## Historical weather
+
+Look up any past day: max / min / mean temperature, precipitation and its duration, peak wind, sunshine hours.
+
+This is not the same data as current conditions. It comes from ERA5 reanalysis — a gridded model re-run, typically 1–2 °C away from a station observation. Good for trends and comparison, not for a record of what actually happened at a specific station. Dates without data are labelled as such, never rendered as 0 °C.
+
+## Saved places
+
+- **Default location** — the city the site opens with.
+- **Favourite locations** — up to 5, deduplicated by city `id`, switchable from the header.
+- Both sync to your account once signed in, so a new device starts where you left off.
+
+## Appearance
+
+| Setting | Effect |
+| --- | --- |
+| Theme | Follow the system, or force light / dark |
+| Dynamic weather background | Background shifts with current conditions (clear, rain, fog, snow) |
+| Dynamic air quality background | Background shifts with the AQI level |
+
+## Alerts
+
+- **In-app notifications** for weather changes and rain.
+- **Earthquake early warning** — pushed when a felt earthquake occurs; recommended on.
+- **Sign-in email** — time, place and device after a successful login; skipped for accounts without an email.
+
+All three can be turned off individually, and take effect immediately (the server reads live settings, not a cache).
+
+## Account and security
+
+- Email verification code sign-up; passwords are RSA-encrypted in transit.
+- Human verification supports GeeTest and Cloudflare Turnstile — switchable per account.
+- Casdoor single sign-on; first login creates the account, and can be merged into an existing one.
+- **Avatar history** — the last 30 avatars are kept, so you can switch back at any time.
+
+## Install as an app
+
+The site is a PWA: "Add to home screen" / "Install app" gives it its own icon and window, behaving like a native app.
+
+<Callout type="tip" title="Want to automate this?">
+The same data is available over HTTP. Start from [Basics](/docs/hweather/api/).
+</Callout>

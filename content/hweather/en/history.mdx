@@ -1,0 +1,80 @@
+---
+title: Historical weather
+description: Reanalysis data, the 7-day anonymous window, archiving and attribution
+---
+
+The history endpoint works nothing like the live ones: different source (ERA5 reanalysis), different storage (MySQL archive), different auth.
+
+## It is not an observation
+
+<Callout type="warn" title="What kind: reanalysis means">
+Reanalysis is a gridded model re-run, typically 1–2 °C away from a station observation. If you need "what the thermometer read that day", use another source — and do not mix the two in one statistic.
+</Callout>
+
+The `kind` field states the nature of the data: `reanalysis` or `observation`. Today the source is Open-Meteo (ERA5).
+
+<ApiPlayground id="weather-history" />
+
+## Anonymous window
+
+- Without a login, only the **last 7 days** of available data is reachable (counting back from "today − 5 days"); older ranges return `401`.
+- A login token or API key removes the limit.
+- The window is configurable (`weather.history.anonymous-window-days`); `0` requires a login for everything.
+
+```json
+{
+  "code": 401,
+  "msg": "未登录仅可查看最近 7 天（2026-11-23 ~ 2026-11-29），查询更早的历史天气请先登录",
+  "data": null
+}
+```
+
+## Parameters
+
+| Parameter | Required | Notes |
+| --- | --- | --- |
+| `location` | yes | City id, or `lon,lat` (longitude first) |
+| `start` | no | `yyyy-MM-dd`, defaults to the last 7 days |
+| `end` | no | `yyyy-MM-dd`, silently clamped to "today − 5 days" |
+
+- At most **366 days** per call. Query longer spans in chunks; chunked ranges do not re-consume upstream quota.
+- A later `end` is not an error, it is clamped — never display dates outside the returned `start`/`end`.
+
+## Missing and partial data
+
+- `missingDates` lists dates the upstream genuinely has no data for. Render them as empty or "no data", **never as 0 °C** — that turns summer into freezing point.
+- `partial: true` means the result is incomplete. Fine for display, not for statistics.
+- For dates well beyond the upstream lag, the provider writes a `source: none` tombstone so the same gap is not fetched over and over.
+
+## Units
+
+| Field | Unit |
+| --- | --- |
+| `tempMax` / `tempMin` / `tempAvg` | °C |
+| `precip` / `precipHours` | mm / hours |
+| `windMax` | km/h |
+| `windDir` | 0–360° |
+| `sunshineHours` | hours |
+
+## Caching and archiving
+
+The two caching strategies must not be confused:
+
+| | Live / forecast | History |
+| --- | --- | --- |
+| Storage | Redis | MySQL `weather_history_daily` + Redis result cache |
+| Lifetime | tiered TTL, refetch on expiry | permanent, history does not change |
+| Key | city + params | source + location + date range |
+| Missing | short negative cache, 5 min | `source=none` tombstone |
+
+The first query for a range writes it permanently into `weather_history_daily`; later identical ranges hit the local table and never touch upstream. Redis is only a result cache: 24 hours for settled ranges, 5 minutes when the range includes recent days, refreshed as upstream fills in. **Flushing Redis loses nothing** — a re-query rebuilds from MySQL.
+
+## Attribution
+
+The `attribution` field is a CC BY 4.0 requirement:
+
+```
+Weather data by Open-Meteo.com (CC BY 4.0)
+```
+
+Any public page showing historical data **must** display it — not just mention it in a source comment.

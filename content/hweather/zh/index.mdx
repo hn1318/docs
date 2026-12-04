@@ -1,24 +1,79 @@
 ---
 title: HWeather 天气平台
-description: 天气与灾害预警平台 — 快速上手
+description: 自建的天气站点，外加一套可以直接调用的开放 API
 ---
 
-欢迎使用 HWeather 文档。
+HWeather 是一个自建的天气服务，对外有两种形态：给普通用户的**天气站点**，和给开发者的 **HTTP API**（`/api/v1`）。
 
-HWeather 是一个现代化的天气与灾害预警平台。本页面带你快速上手。
+它们不是两套系统——站点自己也在用同一批接口，共用同一套业务逻辑、同一条 Redis 缓存、同一个上游数据源。所以网页上看到的天气，和接口返回的一定是同一份。
 
-## 快速开始
+<Callout type="info" title="两条阅读路线">
+- **只想用站点**：看 [功能一览](/zh/docs/hweather/features/)，不需要懂接口。
+- **要接接口**：从 [接入基础](/zh/docs/hweather/api/) 开始，再按需翻 [天气接口](/zh/docs/hweather/weather/)。
+</Callout>
 
-1. 用任意浏览器打开 https://weather.hn3.top
-2. 允许获取位置信息，立即获得本地天气
-3. 开启地震与极端天气推送提醒
+## 两类入口
 
-## 核心特性
+| 入口 | 路径 | 谁在用 | 错误约定 |
+| --- | --- | --- | --- |
+| 站点接口 | `/wea/**`、`/user/**` | 网页前端 | HTTP 200 + `code: 1` |
+| 开放 API | `/api/v1/**` | 第三方、脚本、其他站点 | 标准 HTTP 状态码 |
 
-- **实时天气** — 温度、空气质量与预报
-- **灾害预警** — 地震与极端天气推送通知
-- **PWA** — 可像原生应用一样安装到设备
+对外能力全部收敛在 `/api/v1`，站点老接口保持原样、只做兼容，不再新增能力。两条链路最终落到同一个 `WeatherService`，改一处不会漏一处。
+
+`/v1/**` 与 `/api/v1/**` 是等价映射，用于兼容「反向代理已经把 `/api` 前缀重写掉」的部署方式。
+
+## 三分钟接入
+
+```bash
+# 1. 搜索城市，拿到 id
+curl "https://weather.hn3.top/api/v1/weather/cities?keyword=hangzhou"
+
+# 2. 用 id 查实时天气（匿名即可）
+curl "https://weather.hn3.top/api/v1/weather/now?id=101210101"
+
+# 3. 上生产前换成 API Key，额度单独计算
+curl "https://weather.hn3.top/api/v1/weather/daily?id=101210101&days=7" \
+  -H "X-API-Key: hw_live_xxxxxxxx"
+```
+
+天气接口默认允许匿名调用（300 次 / 分钟 / IP），所以前两条现在就能跑。匿名配额是共享的，线上业务请换成自己的密钥，见 [密钥与账号](/zh/docs/hweather/account/)。
+
+<ApiPlayground id="api-index" />
+
+## 能力一览
+
+| 数据 | 接口 | 新鲜期 |
+| --- | --- | --- |
+| 城市检索 | `GET /weather/cities` | 24 小时 |
+| 实时天气 | `GET /weather/now` | 5 分钟 |
+| 分钟级降水 | `GET /weather/minutely` | 2 分钟 |
+| 灾害预警 | `GET /weather/warnings` | 5 分钟 |
+| 逐小时预报 | `GET /weather/hourly` | 30 分钟 |
+| 空气质量 | `GET /weather/air-quality` | 30 分钟 |
+| 逐日预报 | `GET /weather/daily` | 1 小时 |
+| 生活指数 | `GET /weather/life-indices` | 6 小时 |
+| 历史天气 | `GET /weather/history` | 永久归档 |
+
+新鲜期是服务端缓存的有效时长，不是数据精度——为什么这样分级，见 [历史天气](/zh/docs/hweather/history/)。
+
+## 文档索引
 
 <Cards>
-  <Card title="访问线上站点" href="https://weather.hn3.top" />
+  <Card title="功能一览" href="/zh/docs/hweather/features/" description="站点能做什么：实况、预报、预警、生活指数、我的地点" />
+  <Card title="接入基础" href="/zh/docs/hweather/api/" description="鉴权、响应信封、错误码、限流与封禁" />
+  <Card title="天气接口" href="/zh/docs/hweather/weather/" description="九个数据接口的字段与可交互示例" />
+  <Card title="密钥与账号" href="/zh/docs/hweather/account/" description="API Key 生命周期、历史头像、站内接口" />
+  <Card title="历史天气" href="/zh/docs/hweather/history/" description="再分析数据的性质、窗口、归档与缓存" />
+  <Card title="自部署与配置" href="/zh/docs/hweather/deploy/" description="限流、缓存、数据源的配置项速查" />
 </Cards>
+
+## 数据来源与许可
+
+- 实时、预报、空气质量、预警、生活指数来自**和风天气**，字段原样透传，`data` 的结构以和风天气文档为准。
+- 历史天气来自 **Open-Meteo（ERA5 再分析）**，许可为 CC BY 4.0：公开页面展示时必须带上响应里的 `attribution`。
+- 灾害预警原始来源为国家预警信息发布中心（12379）。
+
+<Callout type="warn" title="字段由上游决定">
+本服务保证的是**外层信封**（`code` / `msg` / `data`）与路径、鉴权的稳定性；`data` 里的业务字段跟随上游数据源，新增字段不会另行通知，客户端请忽略不认识的键。
+</Callout>

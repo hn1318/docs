@@ -1,0 +1,106 @@
+---
+title: Endpoints
+description: Nine data endpoints, each with a console you can actually run
+---
+
+The nine endpoints live under `/api/v1/weather` and allow anonymous calls by default. Business fields come from the upstream provider (QWeather); this service guarantees the envelope, the paths and the auth behaviour.
+
+<Callout type="warn" title="Duration parameters are tiers, not ranges">
+Hourly, daily and life-index durations only accept fixed tiers:
+
+- `hours`: `24`, `72`
+- `days` (daily): `3`, `7`, `10`, `15`
+- `days` (life indices): `1`, `3`
+
+Anything in between (say `hours=12`) hits a non-existent upstream path and returns `500` — it is not a typo on your side. The selects below only offer valid tiers.
+</Callout>
+
+## Conventions
+
+- **Every number is a string**: `"17"`, `"88"`, `"0.0"`. Convert before use.
+- **`data` contains its own `code: "200"`** — that is the upstream status; the outer `code` is this service's contract.
+- **`fxLink`** points at the provider's human-readable page; safe to show users.
+- Endpoints that take a city `id` expect one from `/weather/cities`; endpoints that take coordinates accept `lat` / `lon` from the same response.
+
+## City search
+
+Search by Chinese name, pinyin or English name. Returns a list — neighbouring districts of the same city come back together. `keyword` is required and capped at 50 characters.
+
+<ApiPlayground id="weather-cities" />
+
+- `id` is a 9-digit code; `lat` / `lon` are **strings**.
+- `namePin` / `adm1Pin` / `adm2Pin` are included so clients can do local secondary search.
+
+## Current conditions
+
+Temperature, feels-like, conditions, wind, humidity, pressure, visibility. Cached for 5 minutes.
+
+<ApiPlayground id="weather-now" />
+
+- `obsTime` is the observation time and can be 5–15 minutes older than `updateTime` — that is normal.
+- Repeated calls within 5 minutes return the same cache entry; the data is not stale, it is fresh for that window.
+
+## Hourly forecast
+
+Hourly temperature, conditions, precipitation probability and wind.
+
+<ApiPlayground id="weather-hourly" />
+
+- `pop` is probability (%), `precip` is amount (mm). Do not mix them.
+- Defaults to 24 hours; pass 72 for a three-day view.
+
+## Daily forecast
+
+Daily high/low, day and night conditions, sunrise/sunset, UV, precipitation and visibility.
+
+<ApiPlayground id="weather-daily" />
+
+- Day and night fields come in pairs: `iconDay` / `textDay` and `iconNight` / `textNight`.
+- `sunrise` / `sunset` are local-time `HH:mm` strings.
+
+## Minute precipitation
+
+Two hours ahead, one point every 5 minutes — enough to draw "when it starts raining".
+
+<ApiPlayground id="weather-minutely" />
+
+- Coordinates only; there is no city-id variant. Take `lat` / `lon` from `/weather/cities`.
+- Coordinates are normalised to 2 decimals (~1.1 km) for the cache key, so a whole district shares one entry.
+- `summary` is a ready-to-display sentence such as `未来两小时无降水`. About 24 points are returned.
+
+## Air quality
+
+AQI level, primary pollutant, six pollutant concentrations, plus health advice.
+
+<ApiPlayground id="weather-air-quality" />
+
+- `indexes[]` holds multiple standards side by side — `cn-mee` (Chinese national) and `qaqi` may both appear. Pick by `code`.
+- `category` is display text ("优", "良", …); `level` is 1–6.
+- `pollutants[]` carries concentration and sub-index; the unit is in `concentration.unit`.
+
+## Severe warnings
+
+Active weather warnings from China's National Early Warning Information Centre.
+
+<ApiPlayground id="weather-warnings" />
+
+- `warning` is an array. **An empty array means no active alerts, not an error.**
+- When present, each item has `title`, `typeName`, `severity` / `severityColor`, `text` and issue time.
+- Deduplicate by `id` when pushing: the same warning repeats until it is lifted.
+
+## Life indices
+
+Clothing, car wash, sport, fishing, UV, travel, allergy, comfort and more.
+
+<ApiPlayground id="weather-life-indices" />
+
+- `type` is an index id (1–16), `category` is the verdict (suitable / not), `text` is the full sentence.
+- A day returns a dozen entries; clients usually pick the few they show by `type`.
+
+## Historical weather
+
+Daily historical weather, archived on first query. The data source, auth window and missing-data semantics are completely different from the live endpoints, so it has its own page:
+
+<Cards>
+  <Card title="Historical weather" href="/docs/hweather/history/" description="Reanalysis data, 7-day anonymous window, archiving and attribution" />
+</Cards>
