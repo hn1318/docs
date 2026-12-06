@@ -1,9 +1,9 @@
 ---
 title: Historical weather
-description: Reanalysis data, the 7-day anonymous window, archiving and attribution
+description: Reanalysis data, the 7-day anonymous window, missing values and attribution
 ---
 
-The history endpoint works nothing like the live ones: different source (ERA5 reanalysis), different storage (MySQL archive), different auth.
+History is not the same dataset as the live endpoints: different source (ERA5 reanalysis) and different auth. Worth two minutes before you build on it.
 
 ## It is not an observation
 
@@ -19,7 +19,6 @@ The `kind` field states the nature of the data: `reanalysis` or `observation`. T
 
 - Without a login, only the **last 7 days** of available data is reachable (counting back from "today − 5 days"); older ranges return `401`.
 - A login token or API key removes the limit.
-- The window is configurable (`weather.history.anonymous-window-days`); `0` requires a login for everything.
 
 ```json
 {
@@ -44,7 +43,6 @@ The `kind` field states the nature of the data: `reanalysis` or `observation`. T
 
 - `missingDates` lists dates the upstream genuinely has no data for. Render them as empty or "no data", **never as 0 °C** — that turns summer into freezing point.
 - `partial: true` means the result is incomplete. Fine for display, not for statistics.
-- For dates well beyond the upstream lag, the provider writes a `source: none` tombstone so the same gap is not fetched over and over.
 
 ## Units
 
@@ -56,18 +54,9 @@ The `kind` field states the nature of the data: `reanalysis` or `observation`. T
 | `windDir` | 0–360° |
 | `sunshineHours` | hours |
 
-## Caching and archiving
+## Archiving
 
-The two caching strategies must not be confused:
-
-| | Live / forecast | History |
-| --- | --- | --- |
-| Storage | Redis | MySQL `weather_history_daily` + Redis result cache |
-| Lifetime | tiered TTL, refetch on expiry | permanent, history does not change |
-| Key | city + params | source + location + date range |
-| Missing | short negative cache, 5 min | `source=none` tombstone |
-
-The first query for a range writes it permanently into `weather_history_daily`; later identical ranges hit the local table and never touch upstream. Redis is only a result cache: 24 hours for settled ranges, 5 minutes when the range includes recent days, refreshed as upstream fills in. **Flushing Redis loses nothing** — a re-query rebuilds from MySQL.
+The first query for a range archives it; identical ranges afterwards are served from the archive instead of the upstream — which is why the second query is noticeably faster. The archive is permanent, and historical data does not change anyway.
 
 ## Attribution
 

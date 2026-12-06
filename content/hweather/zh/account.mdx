@@ -1,14 +1,14 @@
 ---
 title: 密钥与账号
-description: API Key 的完整生命周期，以及站点自己用的那套站内接口
+description: API Key 的完整生命周期与历史头像
 ---
 
 ## API Key
 
-密钥用于第三方调用天气数据。格式是 `hw_live_` 加 32 位 Base62 随机串（约 190 bit 熵），由服务端 `SecureRandom` 生成。
+密钥用于第三方调用天气数据。格式是 `hw_live_` 加 32 位随机串。
 
 <Callout type="warn" title="明文只出现一次">
-库里只存 SHA-256 摘要，日志只记录前缀。创建响应里的 `key` 是唯一一次能看到明文的机会，丢了只能重建——这是设计如此，不是没做找回。
+服务端只保存摘要，创建响应里的 `key` 是唯一一次能看到明文的机会。丢了只能重建——这是设计如此，不是没做找回。
 </Callout>
 
 管理接口**只认登录令牌**，不接受 API Key 管理自己。这样即便某把钥匙泄露，攻击者也没法用它生成新钥匙续命。
@@ -34,7 +34,7 @@ description: API Key 的完整生命周期，以及站点自己用的那套站�
 
 - **禁用**用于「怀疑泄露但还没换好新钥匙」，或某个调用方暂时下线；
 - **撤销**用于「确认废弃」；
-- 两种变更都立即生效（同步清鉴权缓存），不存在「改了还能用 5 分钟」。
+- 两种变更都立即生效。
 
 ### 轮转
 
@@ -65,37 +65,3 @@ description: API Key 的完整生命周期，以及站点自己用的那套站�
 
 - 同一张图只保留一条记录；注册默认头像等未入库头像会以 `id: null` 的只读项排首位。
 - 选用别人的头像返回 `404`。
-
-## 站内接口
-
-站点前端用的那一套，保留在老路径上。**错误约定与 v1 不同**：失败仍是 HTTP 200，用 `code: 1` 表示。
-
-| 方法 | 路径 | 说明 | 鉴权 |
-| --- | --- | --- | --- |
-| `POST` | `/user/login` | 密码登录（RSA 加密 + 人机验证），返回双令牌 | 白名单 |
-| `POST` | `/user/register` | 邮箱验证码注册 | 白名单 |
-| `POST` | `/user/refresh-token` | 用 refresh token 静默续期 | 白名单 |
-| `GET` | `/user/rep` | 当前登录用户资料 | JWT |
-| `PUT` | `/user` | 修改资料 | JWT |
-| `GET` | `/user/settings` | 偏好设置全量快照（含默认值） | JWT |
-| `PUT` | `/user/settings` | 增量合并保存，需带 `version` 乐观锁 | JWT |
-| `GET` | `/user/settings/schema` | 设置项元数据，前端据此动态渲染 | JWT |
-| `POST` | `/user/settings/favorite-locations` | 添加常用地点（上限 5 个） | JWT |
-| `PUT` | `/user/settings/default-location` | 设置默认地点，空体表示清除 | JWT |
-| `POST` | `/upload/avatar` | 上传头像，落 MinIO 并写入历史 | JWT |
-| `GET` | `/wea/eqw` | 地震预警（站内能力，不迁到 v1） | 可匿名 |
-
-### 令牌续期
-
-access token 有效期 **2 小时**，refresh token **30 天**。收到 401 时先用 refresh token 调 `/user/refresh-token` 静默换新，再用新令牌重放原请求；刷新失败才跳登录页。
-
-<Callout type="warn" title="两个容易踩的坑">
-1. 站内接口的 `Authorization` 直接放 JWT 原文，**不要加 `Bearer ` 前缀**——后端是直接解析字符串的，加了前缀会失败。
-2. refresh token 不能拿来访问业务接口，会按 `typ` 声明被拒（同样 401）。
-</Callout>
-
-### 设置的合并语义
-
-`PUT /user/settings` 是**增量合并**：只提交变化的 key，服务端合并，避免多端改不同项时互相覆盖。提交必须带最近一次 `GET` 的 `version`，版本不匹配返回冲突，重新拉取后重试。
-
-设置项存在 `settings` JSON 里，新增项不需要改表结构；前端通过 `/schema` 拉元数据动态渲染，不用硬编码。

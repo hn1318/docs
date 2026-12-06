@@ -1,14 +1,14 @@
 ---
 title: Keys & account
-description: The full API key lifecycle, plus the legacy endpoints the site itself uses
+description: The full API key lifecycle, plus avatar history
 ---
 
 ## API keys
 
-A key is `hw_live_` followed by 32 Base62 characters (~190 bits), generated server-side with `SecureRandom`.
+A key is `hw_live_` followed by 32 random characters.
 
 <Callout type="warn" title="The plaintext is shown once">
-Only a SHA-256 digest is stored; logs record just the prefix. The `key` field in the create response is your only chance to copy it — lose it and you can only create another.
+Only a digest is stored, so the `key` field in the create response is your only chance to copy it. Lose it and you can only create another.
 </Callout>
 
 Management endpoints accept **login tokens only**, never an API key. So a leaked key cannot be used to mint more keys.
@@ -34,7 +34,7 @@ Ten active keys per user; exceeding that returns `409`.
 
 - **Disable** is for "suspected leak, replacement not ready yet" or taking a caller offline.
 - **Revoke** is for "done with it".
-- Both take effect immediately — auth caches are cleared synchronously.
+- Both take effect immediately.
 
 ### Rotation
 
@@ -65,37 +65,3 @@ Every uploaded or selected avatar is kept, up to the last 30, so you can switch 
 
 - One row per image URL; the default registration avatar appears as a read-only item with `id: null`.
 - Selecting someone else's avatar returns `404`.
-
-## Legacy endpoints
-
-Used by the web app, kept on their original paths. **Their error convention differs**: failures still return HTTP 200 with `code: 1`.
-
-| Method | Path | Notes | Auth |
-| --- | --- | --- | --- |
-| `POST` | `/user/login` | Password login (RSA + captcha), returns both tokens | public |
-| `POST` | `/user/register` | Email code sign-up | public |
-| `POST` | `/user/refresh-token` | Silent renewal | public |
-| `GET` | `/user/rep` | Current profile | JWT |
-| `PUT` | `/user` | Update profile | JWT |
-| `GET` | `/user/settings` | Settings snapshot including defaults | JWT |
-| `PUT` | `/user/settings` | Merge-save, requires `version` for optimistic locking | JWT |
-| `GET` | `/user/settings/schema` | Setting metadata; clients render forms from it | JWT |
-| `POST` | `/user/settings/favorite-locations` | Add a favourite (max 5) | JWT |
-| `PUT` | `/user/settings/default-location` | Set default (empty body clears) | JWT |
-| `POST` | `/upload/avatar` | Upload to MinIO and record history | JWT |
-| `GET` | `/wea/eqw` | Earthquake warning (site-only, never moved to v1) | public |
-
-### Token renewal
-
-Access tokens last **2 hours**, refresh tokens **30 days**. On a 401, call `/user/refresh-token`, replay the original request with the new token, and only redirect to login if the refresh itself fails.
-
-<Callout type="warn" title="Two easy mistakes">
-1. Legacy endpoints want the raw JWT in `Authorization` — **no `Bearer ` prefix**. The backend parses the string directly.
-2. A refresh token cannot be used on business endpoints; it is rejected by its `typ` claim (also 401).
-</Callout>
-
-### Merge semantics for settings
-
-`PUT /user/settings` merges: submit only the keys you changed, and the server merges them so two devices editing different settings do not overwrite each other. Each write must carry the `version` from your last `GET`; a mismatch returns a conflict — re-read and retry.
-
-Settings live in a `settings` JSON column, so new keys need no schema change. Clients render the form from `/schema` rather than hard-coding fields.

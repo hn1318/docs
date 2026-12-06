@@ -5,23 +5,13 @@ description: 自建的天气站点，外加一套可以直接调用的开放 API
 
 HWeather 是一个自建的天气服务，对外有两种形态：给普通用户的**天气站点**，和给开发者的 **HTTP API**（`/api/v1`）。
 
-它们不是两套系统——站点自己也在用同一批接口，共用同一套业务逻辑、同一条 Redis 缓存、同一个上游数据源。所以网页上看到的天气，和接口返回的一定是同一份。
+- **站点**：[weather.hn3.top](https://weather.hn3.top)，浏览器打开就能用，不需要注册。
+- **API**：`https://weather.hn3.top/api/v1`，给程序调用，同一个城市、同一时刻拿到的数据完全一致。
 
 <Callout type="info" title="两条阅读路线">
 - **只想用站点**：看 [功能一览](/zh/docs/hweather/features/)，不需要懂接口。
 - **要接接口**：从 [接入基础](/zh/docs/hweather/api/) 开始，再按需翻 [天气接口](/zh/docs/hweather/weather/)。
 </Callout>
-
-## 两类入口
-
-| 入口 | 路径 | 谁在用 | 错误约定 |
-| --- | --- | --- | --- |
-| 站点接口 | `/wea/**`、`/user/**` | 网页前端 | HTTP 200 + `code: 1` |
-| 开放 API | `/api/v1/**` | 第三方、脚本、其他站点 | 标准 HTTP 状态码 |
-
-对外能力全部收敛在 `/api/v1`，站点老接口保持原样、只做兼容，不再新增能力。两条链路最终落到同一个 `WeatherService`，改一处不会漏一处。
-
-`/v1/**` 与 `/api/v1/**` 是等价映射，用于兼容「反向代理已经把 `/api` 前缀重写掉」的部署方式。
 
 ## 三分钟接入
 
@@ -53,9 +43,9 @@ curl "https://weather.hn3.top/api/v1/weather/daily?id=101210101&days=7" \
 | 空气质量 | `GET /weather/air-quality` | 30 分钟 |
 | 逐日预报 | `GET /weather/daily` | 1 小时 |
 | 生活指数 | `GET /weather/life-indices` | 6 小时 |
-| 历史天气 | `GET /weather/history` | 永久归档 |
+| 历史天气 | `GET /weather/history` | 首次查询后归档 |
 
-新鲜期是服务端缓存的有效时长，不是数据精度——为什么这样分级，见 [历史天气](/zh/docs/hweather/history/)。
+新鲜期指同一份数据会被复用多久：窗口内重复请求拿到的是同一份结果，窗口过后才取新数据。所以实时天气 5 分钟内不变化是设计，不是故障。
 
 ## 文档索引
 
@@ -63,9 +53,8 @@ curl "https://weather.hn3.top/api/v1/weather/daily?id=101210101&days=7" \
   <Card title="功能一览" href="/zh/docs/hweather/features/" description="站点能做什么：实况、预报、预警、生活指数、我的地点" />
   <Card title="接入基础" href="/zh/docs/hweather/api/" description="鉴权、响应信封、错误码、限流与封禁" />
   <Card title="天气接口" href="/zh/docs/hweather/weather/" description="九个数据接口的字段与可交互示例" />
-  <Card title="密钥与账号" href="/zh/docs/hweather/account/" description="API Key 生命周期、历史头像、站内接口" />
-  <Card title="历史天气" href="/zh/docs/hweather/history/" description="再分析数据的性质、窗口、归档与缓存" />
-  <Card title="自部署与配置" href="/zh/docs/hweather/deploy/" description="限流、缓存、数据源的配置项速查" />
+  <Card title="密钥与账号" href="/zh/docs/hweather/account/" description="API Key 生命周期与历史头像" />
+  <Card title="历史天气" href="/zh/docs/hweather/history/" description="再分析数据的性质、查询窗口与署名要求" />
 </Cards>
 
 ## 数据来源与许可

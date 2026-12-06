@@ -1,3 +1,10 @@
 {
-  "pages": ["index", "features", "api", "weather", "account", "history", "deploy"]
+  "pages": [
+    "index",
+    "features",
+    "api",
+    "weather",
+    "account",
+    "history"
+  ]
 }

@@ -1,27 +1,17 @@
 ---
 title: HWeather
-description: A self-hosted weather site with a public HTTP API you can call today
+description: A weather site for people, and a public HTTP API for developers
 ---
 
-HWeather is a self-hosted weather service with two faces: a **weather site** for people, and an **HTTP API** (`/api/v1`) for developers.
+HWeather is a weather service with two faces: a **weather site** for people, and an **HTTP API** (`/api/v1`) for developers.
 
-They are not two systems. The site itself uses the same endpoints — one service layer, one Redis cache, one upstream data source. What you see in the browser and what the API returns is always the same data.
+- **Site**: [weather.hn3.top](https://weather.hn3.top) — open it in a browser, no account needed.
+- **API**: `https://weather.hn3.top/api/v1` — for programs. Same city, same moment, same data.
 
 <Callout type="info" title="Two reading paths">
 - **Just want the site**: read [Features](/docs/hweather/features/) — no API knowledge needed.
 - **Integrating**: start with [Basics](/docs/hweather/api/), then the [endpoints](/docs/hweather/weather/).
 </Callout>
-
-## Two entry points
-
-| Entry | Path | Used by | Error convention |
-| --- | --- | --- | --- |
-| Site endpoints | `/wea/**`, `/user/**` | The web app | HTTP 200 + `code: 1` |
-| Public API | `/api/v1/**` | Third parties, scripts | Standard HTTP status codes |
-
-Everything public lives under `/api/v1`. The legacy site routes are kept as-is for compatibility and receive no new features. Both paths end up in the same `WeatherService`.
-
-`/v1/**` is an alias of `/api/v1/**`, for deployments where a reverse proxy already rewrites the `/api` prefix.
 
 ## Three-minute start
 
@@ -53,9 +43,9 @@ Weather endpoints allow anonymous calls (300 req/min per IP), so the first two c
 | Air quality | `GET /weather/air-quality` | 30 min |
 | Daily forecast | `GET /weather/daily` | 1 h |
 | Life indices | `GET /weather/life-indices` | 6 h |
-| Historical weather | `GET /weather/history` | archived forever |
+| Historical weather | `GET /weather/history` | archived on first query |
 
-Freshness is the server-side cache TTL, not data resolution. Why it is tiered this way: [History](/docs/hweather/history/).
+Freshness means how long the same result is reused: repeated calls inside the window return the same payload, and only after it expires is new data fetched. Current conditions not changing within 5 minutes is by design, not a bug.
 
 ## Documentation
 
@@ -63,9 +53,8 @@ Freshness is the server-side cache TTL, not data resolution. Why it is tiered th
   <Card title="Features" href="/docs/hweather/features/" description="What the site does: conditions, forecasts, alerts, life indices, saved places" />
   <Card title="Basics" href="/docs/hweather/api/" description="Auth, response envelope, error codes, rate limits and bans" />
   <Card title="Endpoints" href="/docs/hweather/weather/" description="Nine data endpoints, with a live console on each" />
-  <Card title="Keys & account" href="/docs/hweather/account/" description="API key lifecycle, avatar history, legacy endpoints" />
-  <Card title="History" href="/docs/hweather/history/" description="Reanalysis data, anonymous window, archiving and attribution" />
-  <Card title="Self-hosting" href="/docs/hweather/deploy/" description="Rate limit, cache and data source configuration" />
+  <Card title="Keys & account" href="/docs/hweather/account/" description="API key lifecycle and avatar history" />
+  <Card title="History" href="/docs/hweather/history/" description="Reanalysis data, query window and attribution" />
 </Cards>
 
 ## Data sources and licensing
