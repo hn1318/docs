@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import { CdnBy } from '@/components/cdn-by';
 
 /** ICP 备案号（工信部） */
 const ICP_NUMBER = '皖ICP备2026049123号-1';
@@ -34,12 +35,18 @@ export function IcpFiling({ className }: { className?: string }) {
 }
 
 /**
- * 文档页底部的分隔线与备案号，作为 DocsPage `footer.children` 传入，
+ * 文档页底部的分隔线：当前 CDN + ICP 备案号，作为 DocsPage `footer.children` 传入，
  * 排在上一篇/下一篇之后，处于页面最底部。
  */
 export function IcpFilingStrip({ className }: { className?: string }) {
   return (
-    <div className={cn('mt-8 flex items-center border-t border-fd-border pt-6', className)}>
+    <div
+      className={cn(
+        'mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-fd-border pt-6',
+        className,
+      )}
+    >
+      <CdnBy />
       <IcpFiling />
     </div>
   );

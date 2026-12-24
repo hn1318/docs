@@ -4,6 +4,7 @@ import type { Locale } from '@/i18n/config';
 import { homeProjects } from '@/lib/home-projects';
 import { SiteStatus } from '@/components/site-status';
 import { IcpFiling } from '@/components/icp-filing';
+import { CdnBy } from '@/components/cdn-by';
 
 /**
  * Site-wide footer: brand, product links, resources and the live status pill.
@@ -88,7 +89,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           <div className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-3 sm:text-left">
             <p>&copy; {new Date().getFullYear()} MakerStudio. {dict.footer.rights}</p>
             <span aria-hidden className="hidden size-1 rounded-full bg-fd-border sm:block" />
-            <p>Next.js · Fumadocs · Tailwind CSS · Cloudflare</p>
+            <CdnBy />
             <span aria-hidden className="hidden size-1 rounded-full bg-fd-border sm:block" />
             <IcpFiling />
           </div>
