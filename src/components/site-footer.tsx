@@ -3,6 +3,7 @@ import { getDictionary } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
 import { homeProjects } from '@/lib/home-projects';
 import { SiteStatus } from '@/components/site-status';
+import { IcpFiling } from '@/components/icp-filing';
 
 /**
  * Site-wide footer: brand, product links, resources and the live status pill.
@@ -88,6 +89,8 @@ export function SiteFooter({ locale }: { locale: Locale }) {
             <p>&copy; {new Date().getFullYear()} MakerStudio. {dict.footer.rights}</p>
             <span aria-hidden className="hidden size-1 rounded-full bg-fd-border sm:block" />
             <p>Next.js · Fumadocs · Tailwind CSS · Cloudflare</p>
+            <span aria-hidden className="hidden size-1 rounded-full bg-fd-border sm:block" />
+            <IcpFiling />
           </div>
           <SiteStatus locale={locale} labels={dict.status} />
         </div>
