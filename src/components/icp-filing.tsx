@@ -48,11 +48,19 @@ export function PoliceFiling({ className }: { className?: string }) {
       rel="noreferrer"
       target="_blank"
       className={cn(
-        'text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground',
+        'inline-flex items-center gap-1.5 text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground',
         className,
       )}
     >
-      {POLICE_RECORD_TEXT}
+      <img
+        src="/beian-gongan.png"
+        alt=""
+        width={16}
+        height={16}
+        loading="lazy"
+        className="size-4 shrink-0 rounded-[2px] object-contain"
+      />
+      <span>{POLICE_RECORD_TEXT}</span>
     </a>
   );
 }
