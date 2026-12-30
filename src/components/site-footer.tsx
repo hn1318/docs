@@ -3,7 +3,7 @@ import { getDictionary } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
 import { homeProjects } from '@/lib/home-projects';
 import { SiteStatus } from '@/components/site-status';
-import { IcpFiling } from '@/components/icp-filing';
+import { IcpFiling, PoliceFiling } from '@/components/icp-filing';
 import { CdnBy } from '@/components/cdn-by';
 
 /**
@@ -92,6 +92,8 @@ export function SiteFooter({ locale }: { locale: Locale }) {
             <CdnBy />
             <span aria-hidden className="hidden size-1 rounded-full bg-fd-border sm:block" />
             <IcpFiling />
+            <span aria-hidden className="hidden size-1 rounded-full bg-fd-border sm:block" />
+            <PoliceFiling />
           </div>
           <SiteStatus locale={locale} labels={dict.status} />
         </div>

@@ -1,9 +1,13 @@
 import { cn } from '@/lib/cn';
-import { CdnBy } from '@/components/cdn-by';
 
 /** ICP 备案号（工信部） */
 const ICP_NUMBER = '皖ICP备2026049123号-1';
 const ICP_HREF = 'https://beian.miit.gov.cn/';
+
+/** 公安联网备案号 */
+const POLICE_RECORD_HREF =
+  'https://beian.mps.gov.cn/#/query/webSearch?code=34120302001616';
+const POLICE_RECORD_TEXT = '皖公网安备34120302001616号';
 
 /**
  * 页面底部的 ICP 备案号：工信部图标 + 备案号，整块是一个外链。
@@ -35,8 +39,27 @@ export function IcpFiling({ className }: { className?: string }) {
 }
 
 /**
- * 文档页底部的分隔线：当前 CDN + ICP 备案号，作为 DocsPage `footer.children` 传入，
- * 排在上一篇/下一篇之后，处于页面最底部。
+ * 公安联网备案号：文案、地址与属性按要求固定不变。
+ */
+export function PoliceFiling({ className }: { className?: string }) {
+  return (
+    <a
+      href={POLICE_RECORD_HREF}
+      rel="noreferrer"
+      target="_blank"
+      className={cn(
+        'text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground',
+        className,
+      )}
+    >
+      {POLICE_RECORD_TEXT}
+    </a>
+  );
+}
+
+/**
+ * 文档页底部的分隔线：ICP 备案号 + 公安联网备案号（不显示 CDN 标识），
+ * 作为 DocsPage `footer.children` 传入，排在上一篇/下一篇之后，处于页面最底部。
  */
 export function IcpFilingStrip({ className }: { className?: string }) {
   return (
@@ -46,8 +69,8 @@ export function IcpFilingStrip({ className }: { className?: string }) {
         className,
       )}
     >
-      <CdnBy />
       <IcpFiling />
+      <PoliceFiling />
     </div>
   );
 }
